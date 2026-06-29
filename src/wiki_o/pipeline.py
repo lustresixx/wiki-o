@@ -1,0 +1,48 @@
+﻿from __future__ import annotations
+
+from collections import defaultdict
+from pathlib import Path
+
+from wiki_o.markdown_parser import parse_markdown_file
+from wiki_o.profiler import HeuristicProfiler
+from wiki_o.renderers import (
+    DOMAIN_BY_INTENT,
+    render_domain_index,
+    render_keywords_json,
+    render_root_index,
+    render_routes_json,
+    render_source_map_json,
+)
+from wiki_o.reports import render_quality_report
+from wiki_o.router import build_routes
+
+
+def build_navigation_wiki(source: Path | str, output: Path | str) -> None:
+    source_path = Path(source).resolve()
+    output_path = Path(output).resolve()
+    profiler = HeuristicProfiler()
+
+    docs = [parse_markdown_file(path, source_path) for path in sorted(source_path.rglob("*.md")) if path.is_file()]
+    profiles = [profiler.profile(doc) for doc in docs]
+    routes = build_routes(profiles)
+
+    wiki_dir = output_path / "wiki"
+    agent_index_dir = output_path / "agent-index"
+    reports_dir = output_path / "reports"
+    wiki_dir.mkdir(parents=True, exist_ok=True)
+    agent_index_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    (wiki_dir / "index.md").write_text(render_root_index(routes), encoding="utf-8")
+    (agent_index_dir / "routes.json").write_text(render_routes_json(routes), encoding="utf-8")
+    (agent_index_dir / "keywords.json").write_text(render_keywords_json(routes), encoding="utf-8")
+    (agent_index_dir / "source-map.json").write_text(render_source_map_json(profiles), encoding="utf-8")
+    (reports_dir / "quality-report.md").write_text(render_quality_report(profiles, routes), encoding="utf-8")
+
+    grouped: dict[str, list] = defaultdict(list)
+    for route in routes:
+        grouped[DOMAIN_BY_INTENT.get(route.intent, "misc")].append(route)
+    for domain, domain_routes in grouped.items():
+        domain_dir = wiki_dir / domain
+        domain_dir.mkdir(parents=True, exist_ok=True)
+        (domain_dir / "index.md").write_text(render_domain_index(domain, domain_routes), encoding="utf-8")
