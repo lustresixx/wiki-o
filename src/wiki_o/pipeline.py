@@ -10,10 +10,12 @@ from wiki_o.profiler import HeuristicProfiler, LLMProfiler
 from wiki_o.renderers import (
     DOMAIN_BY_INTENT,
     render_domain_index,
+    render_errors_json,
     render_keywords_json,
     render_root_index,
     render_routes_json,
     render_source_map_json,
+    render_tasks_json,
 )
 from wiki_o.reports import render_quality_report
 from wiki_o.router import build_routes
@@ -40,6 +42,8 @@ def build_navigation_wiki(source: Path | str, output: Path | str, settings: Sett
     (wiki_dir / "index.md").write_text(render_root_index(routes), encoding="utf-8")
     (agent_index_dir / "routes.json").write_text(render_routes_json(routes), encoding="utf-8")
     (agent_index_dir / "keywords.json").write_text(render_keywords_json(routes), encoding="utf-8")
+    (agent_index_dir / "errors.json").write_text(render_errors_json(routes), encoding="utf-8")
+    (agent_index_dir / "tasks.json").write_text(render_tasks_json(routes), encoding="utf-8")
     (agent_index_dir / "source-map.json").write_text(render_source_map_json(profiles), encoding="utf-8")
     (reports_dir / "quality-report.md").write_text(render_quality_report(profiles, routes), encoding="utf-8")
 

@@ -93,3 +93,13 @@ def render_source_map_json(profiles: list[PageProfile]) -> str:
 
 def target_for_generated_domain_index(domain: str) -> PurePosixPath:
     return PurePosixPath("wiki") / domain / "index.md"
+
+def render_errors_json(routes: list[RouteEntry]) -> str:
+    errors = [asdict(route) for route in routes if route.intent == "error_lookup"]
+    return json.dumps({"errors": errors}, ensure_ascii=False, indent=2) + "\n"
+
+
+def render_tasks_json(routes: list[RouteEntry]) -> str:
+    tasks = [asdict(route) for route in routes if route.intent == "workflow_lookup"]
+    return json.dumps({"tasks": tasks}, ensure_ascii=False, indent=2) + "\n"
+
