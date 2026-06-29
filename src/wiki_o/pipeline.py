@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 from collections import defaultdict
@@ -10,9 +10,16 @@ from wiki_o.markdown_parser import parse_markdown_file
 from wiki_o.profiler import HeuristicProfiler, LLMProfiler
 from wiki_o.renderers import (
     DOMAIN_BY_INTENT,
+    collect_domains,
+    collect_projects,
+    facet_filename,
     render_domain_index,
+    render_domain_routes_json,
     render_errors_json,
+    render_facets_json,
+    render_facets_markdown,
     render_keywords_json,
+    render_project_routes_json,
     render_root_index,
     render_routes_json,
     render_source_map_json,
@@ -52,11 +59,26 @@ def build_navigation_wiki(
     (agent_index_dir / "errors.json").write_text(render_errors_json(routes), encoding="utf-8")
     (agent_index_dir / "tasks.json").write_text(render_tasks_json(routes), encoding="utf-8")
     (agent_index_dir / "source-map.json").write_text(render_source_map_json(profiles), encoding="utf-8")
+    (agent_index_dir / "facets.json").write_text(render_facets_json(routes), encoding="utf-8")
     (agent_index_dir / "run-metadata.json").write_text(
         json.dumps(_run_metadata(settings, effective_profile_mode, profiler, llm_client), ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     (reports_dir / "quality-report.md").write_text(render_quality_report(profiles, routes), encoding="utf-8")
+
+    facet_wiki_dir = wiki_dir / "facets"
+    facet_wiki_dir.mkdir(parents=True, exist_ok=True)
+    (facet_wiki_dir / "index.md").write_text(render_facets_markdown(routes), encoding="utf-8")
+
+    domain_json_dir = agent_index_dir / "domains"
+    domain_json_dir.mkdir(parents=True, exist_ok=True)
+    for domain in collect_domains(routes):
+        (domain_json_dir / f"{facet_filename(domain)}.json").write_text(render_domain_routes_json(domain, routes), encoding="utf-8")
+
+    project_json_dir = agent_index_dir / "projects"
+    project_json_dir.mkdir(parents=True, exist_ok=True)
+    for project in collect_projects(routes):
+        (project_json_dir / f"{facet_filename(project)}.json").write_text(render_project_routes_json(project, routes), encoding="utf-8")
 
     grouped: dict[str, list] = defaultdict(list)
     for route in routes:
