@@ -3,6 +3,10 @@
 from dataclasses import dataclass, field
 
 
+def common_scope() -> list[str]:
+    return ["common"]
+
+
 @dataclass(frozen=True)
 class Heading:
     level: int
@@ -55,6 +59,13 @@ class PageProfile:
     related_paths: list[str] = field(default_factory=list)
     confidence: str = "low"
     needs_review: bool = True
+    project_scope: list[str] = field(default_factory=common_scope)
+    domain: str = "general"
+    knowledge_type: str = "unknown"
+    language_or_dsl: str = ""
+    scenario: list[str] = field(default_factory=list)
+    route_terms: list[str] = field(default_factory=list)
+    evidence: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -67,3 +78,10 @@ class RouteEntry:
     confidence: str
     needs_review: bool
     source: list[str]
+    project_scope: list[str] = field(default_factory=common_scope)
+    domain: str = "general"
+    knowledge_type: str = "unknown"
+    language_or_dsl: str = ""
+    scenario: list[str] = field(default_factory=list)
+    route_terms: list[str] = field(default_factory=list)
+    evidence: list[str] = field(default_factory=list)
