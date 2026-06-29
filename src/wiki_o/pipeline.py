@@ -3,8 +3,10 @@
 from collections import defaultdict
 from pathlib import Path
 
+from wiki_o.config import Settings
+from wiki_o.llm.openai_compatible import OpenAICompatibleClient
 from wiki_o.markdown_parser import parse_markdown_file
-from wiki_o.profiler import HeuristicProfiler
+from wiki_o.profiler import HeuristicProfiler, LLMProfiler
 from wiki_o.renderers import (
     DOMAIN_BY_INTENT,
     render_domain_index,
@@ -17,10 +19,12 @@ from wiki_o.reports import render_quality_report
 from wiki_o.router import build_routes
 
 
-def build_navigation_wiki(source: Path | str, output: Path | str) -> None:
+def build_navigation_wiki(source: Path | str, output: Path | str, settings: Settings | None = None, profile_mode: str | None = None) -> None:
     source_path = Path(source).resolve()
     output_path = Path(output).resolve()
-    profiler = HeuristicProfiler()
+    settings = settings or Settings()
+    effective_profile_mode = profile_mode or settings.profile_mode
+    profiler = _make_profiler(settings, effective_profile_mode)
 
     docs = [parse_markdown_file(path, source_path) for path in sorted(source_path.rglob("*.md")) if path.is_file()]
     profiles = [profiler.profile(doc) for doc in docs]
@@ -46,3 +50,20 @@ def build_navigation_wiki(source: Path | str, output: Path | str) -> None:
         domain_dir = wiki_dir / domain
         domain_dir.mkdir(parents=True, exist_ok=True)
         (domain_dir / "index.md").write_text(render_domain_index(domain, domain_routes), encoding="utf-8")
+
+
+def _make_profiler(settings: Settings, profile_mode: str):
+    if profile_mode not in {"heuristic", "llm", "hybrid"}:
+        profile_mode = "heuristic"
+    if profile_mode == "heuristic":
+        return HeuristicProfiler()
+    if not (settings.llm.base_url and settings.llm.api_key and settings.llm.model):
+        return HeuristicProfiler()
+    client = OpenAICompatibleClient(
+        base_url=settings.llm.base_url,
+        api_key=settings.llm.api_key,
+        model=settings.llm.model,
+        timeout_seconds=settings.llm.timeout_seconds,
+        json_mode=settings.llm.json_mode,
+    )
+    return LLMProfiler(client)

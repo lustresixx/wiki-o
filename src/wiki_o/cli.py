@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from wiki_o import __version__
+from wiki_o.config import load_settings
 from wiki_o.pipeline import build_navigation_wiki
 
 
@@ -14,6 +15,8 @@ def build_parser() -> argparse.ArgumentParser:
     build = subparsers.add_parser("build", help="Build agent-friendly wiki indexes from Markdown sources")
     build.add_argument("--source", required=True, type=Path, help="Source Markdown wiki directory")
     build.add_argument("--output", required=True, type=Path, help="Output directory")
+    build.add_argument("--env-file", type=Path, default=None, help="Optional .env file with model/settings")
+    build.add_argument("--profile-mode", choices=["heuristic", "llm", "hybrid"], default=None, help="Profiling mode")
 
     subparsers.add_parser("version", help="Print version")
     return parser
@@ -26,7 +29,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wiki-o {__version__}")
         return 0
     if args.command == "build":
-        build_navigation_wiki(args.source, args.output)
+        settings = load_settings(args.env_file)
+        build_navigation_wiki(args.source, args.output, settings=settings, profile_mode=args.profile_mode)
         print(f"Generated navigation wiki at {args.output}")
         return 0
     parser.error(f"unknown command: {args.command}")

@@ -51,3 +51,83 @@ def _task_patterns(doc: SourceDocument, page_type: str) -> list[str]:
         return []
     title = doc.title.strip()
     return [title] if title else []
+
+ALLOWED_TYPES = {"error", "syntax", "convention", "workflow", "example", "api_contract", "concept", "unknown"}
+ALLOWED_CONFIDENCE = {"high", "medium", "low"}
+
+
+class LLMProfiler:
+    def __init__(self, llm_client):
+        self.llm_client = llm_client
+        self.fallback = HeuristicProfiler()
+
+    def profile(self, doc: SourceDocument) -> PageProfile:
+        heuristic = self.fallback.profile(doc)
+        try:
+            data = self.llm_client.complete_json(_profile_prompt(doc, heuristic))
+        except Exception:
+            return heuristic
+
+        suggested_type = str(data.get("suggested_type") or heuristic.suggested_type)
+        if suggested_type not in ALLOWED_TYPES:
+            suggested_type = heuristic.suggested_type
+        confidence = str(data.get("confidence") or heuristic.confidence)
+        if confidence not in ALLOWED_CONFIDENCE:
+            confidence = heuristic.confidence
+
+        return PageProfile(
+            source_path=doc.rel_path,
+            suggested_type=suggested_type,
+            title=doc.title,
+            summary=str(data.get("summary") or heuristic.summary),
+            when_to_read=_list(data.get("when_to_read")) or heuristic.when_to_read,
+            keywords=_dedupe(_list(data.get("keywords")) + heuristic.keywords),
+            error_patterns=_dedupe(_list(data.get("error_patterns")) + heuristic.error_patterns),
+            task_patterns=_dedupe(_list(data.get("task_patterns")) + heuristic.task_patterns),
+            applies_to=_list(data.get("applies_to")) or heuristic.applies_to,
+            related_paths=heuristic.related_paths,
+            confidence=confidence,
+            needs_review=bool(data.get("needs_review", suggested_type == "unknown" or confidence == "low")),
+        )
+
+
+def _profile_prompt(doc: SourceDocument, heuristic: PageProfile) -> str:
+    code_preview = "\n\n".join(block.content[:500] for block in doc.code_blocks[:5])
+    heading_text = "\n".join(f"{'#' * h.level} {h.text}" for h in doc.headings[:20])
+    content_preview = doc.raw_text[:12000]
+    return f"""Classify this developer wiki page for an agent navigation index.
+
+Return JSON with keys: suggested_type, summary, when_to_read, keywords, error_patterns, task_patterns, applies_to, confidence, needs_review.
+Allowed suggested_type values: error, syntax, convention, workflow, example, api_contract, concept, unknown.
+Prefer concrete query routes over abstract topic labels. Do not invent facts.
+
+File: {doc.rel_path}
+Title: {doc.title}
+Heuristic type: {heuristic.suggested_type}
+
+Headings:
+{heading_text}
+
+Code preview:
+{code_preview}
+
+Content preview:
+{content_preview}
+"""
+
+
+def _list(value) -> list[str]:
+    if not value:
+        return []
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [str(value).strip()] if str(value).strip() else []
+
+
+def _dedupe(items: list[str]) -> list[str]:
+    out: list[str] = []
+    for item in items:
+        if item and item not in out:
+            out.append(item)
+    return out
+
