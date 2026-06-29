@@ -1,4 +1,4 @@
-﻿import os
+import os
 import subprocess
 import sys
 import tempfile
@@ -47,6 +47,7 @@ class CLIOptionsTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((output / "agent-index" / "routes.json").exists())
+            self.assertIn("Profiler: heuristic", result.stdout)
 
     def test_parser_accepts_auto_profile_mode(self):
         from wiki_o.cli import build_parser

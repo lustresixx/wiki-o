@@ -1,5 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -51,6 +52,10 @@ def build_navigation_wiki(
     (agent_index_dir / "errors.json").write_text(render_errors_json(routes), encoding="utf-8")
     (agent_index_dir / "tasks.json").write_text(render_tasks_json(routes), encoding="utf-8")
     (agent_index_dir / "source-map.json").write_text(render_source_map_json(profiles), encoding="utf-8")
+    (agent_index_dir / "run-metadata.json").write_text(
+        json.dumps(_run_metadata(settings, effective_profile_mode, profiler, llm_client), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     (reports_dir / "quality-report.md").write_text(render_quality_report(profiles, routes), encoding="utf-8")
 
     grouped: dict[str, list] = defaultdict(list)
@@ -79,3 +84,16 @@ def _make_profiler(settings: Settings, profile_mode: str, llm_client=None):
         json_mode=settings.llm.json_mode,
     )
     return LLMProfiler(client)
+
+
+def _run_metadata(settings: Settings, requested_profile_mode: str, profiler, llm_client=None) -> dict[str, object]:
+    return {
+        "requested_profile_mode": requested_profile_mode,
+        "profiler": "llm" if isinstance(profiler, LLMProfiler) else "heuristic",
+        "llm_configured": bool(llm_client is not None or (settings.llm.base_url and settings.llm.api_key and settings.llm.model)),
+        "llm_provider": settings.llm.provider,
+        "llm_model": settings.llm.model,
+        "llm_calls": int(getattr(profiler, "llm_calls", 0)),
+        "llm_failures": int(getattr(profiler, "llm_failures", 0)),
+        "llm_failure_messages": list(getattr(profiler, "failure_messages", [])),
+    }

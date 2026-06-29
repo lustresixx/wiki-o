@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from wiki_o.heuristics import detect_error_patterns, extract_keywords, suggest_page_type
 from wiki_o.models import PageProfile, SourceDocument
@@ -61,12 +61,19 @@ class LLMProfiler:
     def __init__(self, llm_client):
         self.llm_client = llm_client
         self.fallback = HeuristicProfiler()
+        self.llm_calls = 0
+        self.llm_failures = 0
+        self.failure_messages: list[str] = []
 
     def profile(self, doc: SourceDocument) -> PageProfile:
         heuristic = self.fallback.profile(doc)
         try:
+            self.llm_calls += 1
             data = self.llm_client.complete_json(_profile_prompt(doc, heuristic))
-        except Exception:
+        except Exception as exc:
+            self.llm_failures += 1
+            if len(self.failure_messages) < 5:
+                self.failure_messages.append(f"{type(exc).__name__}: {str(exc)[:200]}")
             return heuristic
 
         suggested_type = str(data.get("suggested_type") or heuristic.suggested_type)

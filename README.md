@@ -53,6 +53,7 @@ output/
     errors.json               # 报错专用索引
     tasks.json                # 任务/流程专用索引
     source-map.json           # 原始文档画像和来源映射
+    run-metadata.json          # 本次构建实际使用的 profiler、LLM 调用次数和失败信息
 
   reports/
     quality-report.md         # 低置信度、弱页面等质量报告
@@ -120,7 +121,14 @@ PYTHONPATH=src python -m wiki_o.cli build --source tests/fixtures/sample_wiki --
 ```text
 .tmp/sample-output/wiki/index.md
 .tmp/sample-output/agent-index/routes.json
+.tmp/sample-output/agent-index/run-metadata.json
 .tmp/sample-output/reports/quality-report.md
+```
+
+CLI 结束时也会打印实际使用的 profiler，例如：
+
+```text
+Profiler: llm, LLM calls: 12, failures: 0
 ```
 
 ## 整理你自己的 Wiki
@@ -229,6 +237,19 @@ wiki/workflows/index.md
 ### `agent-index/source-map.json`
 
 每个原始文档的画像信息，包括类型、关键词、置信度、是否需要 review。
+
+### `agent-index/run-metadata.json`
+
+本次构建的运行元信息，用来确认到底是规则模式还是模型模式：
+
+```json
+{
+  "requested_profile_mode": "auto",
+  "profiler": "llm",
+  "llm_calls": 12,
+  "llm_failures": 0
+}
+```
 
 ### `reports/quality-report.md`
 
