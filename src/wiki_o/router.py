@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from wiki_o.models import PageProfile, RouteEntry
 
@@ -25,6 +25,13 @@ def build_routes(profiles: list[PageProfile]) -> list[RouteEntry]:
                 confidence=profile.confidence,
                 needs_review=profile.needs_review,
                 source=[profile.source_path],
+                project_scope=profile.project_scope,
+                domain=profile.domain,
+                knowledge_type=profile.knowledge_type,
+                language_or_dsl=profile.language_or_dsl,
+                scenario=profile.scenario,
+                route_terms=profile.route_terms,
+                evidence=profile.evidence,
             )
         )
     return routes
@@ -32,7 +39,7 @@ def build_routes(profiles: list[PageProfile]) -> list[RouteEntry]:
 
 def _match_terms(profile: PageProfile) -> list[str]:
     terms: list[str] = []
-    for group in [profile.error_patterns, profile.task_patterns, profile.keywords]:
+    for group in [profile.route_terms, profile.error_patterns, profile.task_patterns, profile.keywords]:
         for item in group:
             if item and item not in terms:
                 terms.append(item)

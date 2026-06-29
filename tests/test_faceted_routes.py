@@ -42,6 +42,93 @@ class FacetedRouteTests(unittest.TestCase):
         self.assertEqual(serialized["route_terms"], ["user is not defined"])
         self.assertEqual(serialized["evidence"], ["模板变量不再注入顶层作用域"])
 
+    def test_heuristic_profile_populates_basic_facets(self):
+        from wiki_o.markdown_parser import parse_markdown_file
+        from wiki_o.profiler import HeuristicProfiler
+
+        fixture = ROOT / "tests" / "fixtures" / "sample_wiki" / "template-runtime.md"
+        profile = HeuristicProfiler().profile(parse_markdown_file(fixture, fixture.parent))
+
+        self.assertEqual(profile.project_scope, ["common"])
+        self.assertEqual(profile.domain, "template")
+        self.assertEqual(profile.knowledge_type, "error")
+        self.assertEqual(profile.language_or_dsl, "template-dsl")
+        self.assertIn("Template Runtime", profile.scenario)
+        self.assertTrue(profile.route_terms)
+        self.assertTrue(profile.evidence)
+
+    def test_llm_profile_preserves_returned_facets(self):
+        from wiki_o.llm.fake import FakeLLMClient
+        from wiki_o.models import SourceDocument
+        from wiki_o.profiler import LLMProfiler
+
+        llm = FakeLLMClient({
+            "suggested_type": "error",
+            "summary": "模板变量作用域错误。",
+            "when_to_read": ["模板变量未定义时阅读"],
+            "keywords": ["context.user"],
+            "error_patterns": ["Variable \"user\" is not defined"],
+            "task_patterns": [],
+            "project_scope": ["common", "platform-admin"],
+            "domain": "template",
+            "knowledge_type": "error",
+            "language_or_dsl": "template-dsl",
+            "scenario": ["template-rendering", "variable-access"],
+            "route_terms": ["user is not defined", "context.user"],
+            "evidence": ["模板变量不再全部注入到顶层作用域"],
+            "confidence": "high",
+            "needs_review": False,
+        })
+        doc = SourceDocument(
+            path="/repo/template/runtime.md",
+            rel_path="template/runtime.md",
+            title="模板运行时变量",
+            raw_text="新版页面运行时中，模板变量不再全部注入到顶层作用域。",
+        )
+
+        profile = LLMProfiler(llm).profile(doc)
+
+        self.assertEqual(profile.project_scope, ["common", "platform-admin"])
+        self.assertEqual(profile.domain, "template")
+        self.assertEqual(profile.knowledge_type, "error")
+        self.assertEqual(profile.language_or_dsl, "template-dsl")
+        self.assertEqual(profile.scenario, ["template-rendering", "variable-access"])
+        self.assertEqual(profile.route_terms, ["user is not defined", "context.user"])
+        self.assertEqual(profile.evidence, ["模板变量不再全部注入到顶层作用域"])
+
+    def test_build_routes_copies_facets_and_prefers_route_terms(self):
+        from wiki_o.models import PageProfile
+        from wiki_o.router import build_routes
+
+        profile = PageProfile(
+            source_path="template/runtime.md",
+            suggested_type="error",
+            title="模板运行时变量",
+            summary="模板变量作用域。",
+            keywords=["context.user"],
+            error_patterns=["Variable \"user\" is not defined"],
+            confidence="high",
+            needs_review=False,
+            project_scope=["common", "platform-admin"],
+            domain="template",
+            knowledge_type="error",
+            language_or_dsl="template-dsl",
+            scenario=["template-rendering"],
+            route_terms=["user is not defined"],
+            evidence=["模板变量不再注入顶层作用域"],
+        )
+
+        route = build_routes([profile])[0]
+
+        self.assertEqual(route.match[0], "user is not defined")
+        self.assertEqual(route.project_scope, ["common", "platform-admin"])
+        self.assertEqual(route.domain, "template")
+        self.assertEqual(route.knowledge_type, "error")
+        self.assertEqual(route.language_or_dsl, "template-dsl")
+        self.assertEqual(route.scenario, ["template-rendering"])
+        self.assertEqual(route.route_terms, ["user is not defined"])
+        self.assertEqual(route.evidence, ["模板变量不再注入顶层作用域"])
+
 
 if __name__ == "__main__":
     unittest.main()
