@@ -2,7 +2,7 @@
 
 `wiki-o` 是一个面向开发知识库的 **Agent 导航 Wiki 生成器**。
 
-它的目标不是把旧文档重新总结成一堆漂亮文章，而是把已有 Markdown Wiki / 开发文档整理成更适合 agent 检索和使用的结构化入口：全局索引、领域索引、关键词索引、报错索引、任务索引和质量报告。
+它的目标不是把旧文档重新总结成一堆漂亮文章，而是把已有 Markdown Wiki / 开发文档整理成更适合 agent 检索和使用的结构化入口：全局索引、多维知识索引、项目/领域分片、关键词索引、报错索引、任务索引和质量报告。
 
 当前版本是本地 CLI 工具，支持 Windows 和 Linux 原生运行，不依赖 Docker、WSL、数据库或后台服务。
 
@@ -21,8 +21,10 @@
 推荐查询顺序是：
 
 ```text
-agent-index/routes.json
-  -> wiki/index.md 或 wiki/<domain>/index.md
+agent-index/projects/<project>.json   # 如果知道当前项目
+  -> agent-index/domains/<domain>.json # 如果知道领域 / DSL
+  -> agent-index/facets.json           # 多维过滤入口
+  -> agent-index/routes.json           # 兼容旧 skill 的主路由
   -> 目标 Markdown 文档
   -> 现有 RAG
   -> Git/code BFS
@@ -42,13 +44,17 @@ agent-index/routes.json
 output/
   wiki/
     index.md                 # 全局入口索引
+    facets/index.md            # 多维知识入口
     errors/index.md           # 报错类索引
     syntax/index.md           # 语法类索引
     workflows/index.md        # 流程/任务类索引
     ...
 
   agent-index/
-    routes.json               # agent 路由索引
+    routes.json               # agent 路由索引，兼容旧 skill
+    facets.json               # 多维知识索引
+    domains/<domain>.json      # 按领域拆分的 route
+    projects/<project>.json    # 按项目/通用范围拆分的 route
     keywords.json             # 关键词到文档路径的索引
     errors.json               # 报错专用索引
     tasks.json                # 任务/流程专用索引
@@ -74,10 +80,11 @@ output/
 
 3. 生成页面画像
    判断这个页面更像报错、语法、规范、流程、示例，还是未知类型。
-   同时提取关键词、报错模式、适用场景和摘要。
+   同时提取关键词、报错模式、适用场景、摘要和多维标签。
 
 4. 生成 agent 路由
    把页面画像转换成 agent 可使用的 route。
+   每条 route 会同时带上 project、domain、knowledge_type、language_or_dsl、scenario、route_terms、evidence。
    例如：
    - 报错 `Variable "user" is not defined` -> `template-runtime.md`
    - 任务 `Add Page Workflow` -> `add-page.md`
@@ -121,6 +128,7 @@ PYTHONPATH=src python -m wiki_o.cli build --source tests/fixtures/sample_wiki --
 ```text
 .tmp/sample-output/wiki/index.md
 .tmp/sample-output/agent-index/routes.json
+.tmp/sample-output/agent-index/facets.json
 .tmp/sample-output/agent-index/run-metadata.json
 .tmp/sample-output/reports/quality-report.md
 ```
@@ -220,7 +228,53 @@ wiki/workflows/index.md
 
 ### `agent-index/routes.json`
 
-给 skill / MCP / agent 工具读取的主路由索引。
+给 skill / MCP / agent 工具读取的主路由索引。为了兼容旧 skill，这个文件仍然保留；新增的 facet 字段会直接出现在每条 route 上。
+
+每条 route 现在包含：
+
+```json
+{
+  "project_scope": ["common"],
+  "domain": "template",
+  "knowledge_type": "error",
+  "language_or_dsl": "template-dsl",
+  "scenario": ["template-rendering"],
+  "route_terms": ["user is not defined", "context.user"],
+  "evidence": ["新版页面运行时中，模板变量不再全部注入到顶层作用域。"]
+}
+```
+
+### `agent-index/facets.json`
+
+多维知识索引，用来避免所有项目、DSL、报错都挤在一个长列表里。它会汇总：
+
+- `projects`
+- `domains`
+- `knowledge_types`
+- `languages_or_dsls`
+- `scenarios`
+
+### `agent-index/domains/<domain>.json`
+
+按领域拆分的 route，例如：
+
+```text
+agent-index/domains/template.json
+agent-index/domains/api.json
+agent-index/domains/permission.json
+```
+
+### `agent-index/projects/<project>.json`
+
+按项目或通用范围拆分的 route。当前无法判断具体项目时默认写入：
+
+```text
+agent-index/projects/common.json
+```
+
+### `wiki/facets/index.md`
+
+给人和 agent 都能读的多维入口，按项目、领域、知识类型、DSL 和场景列出可用维度。
 
 ### `agent-index/keywords.json`
 
@@ -266,11 +320,14 @@ wiki/workflows/index.md
 推荐逻辑：
 
 ```text
-1. 先查 agent-index/routes.json
-2. 如果命中明确 route，读取目标 Markdown
-3. 如果结果不够，再读 wiki/<domain>/index.md
-4. 如果还不够，再调用现有 RAG
-5. 如果涉及代码实现，再走 Git/code BFS
+1. 如果知道当前项目，先查 agent-index/projects/<project>.json
+2. 如果知道问题领域或 DSL，再查 agent-index/domains/<domain>.json
+3. 不确定项目/领域时，查 agent-index/facets.json 做多维过滤
+4. 为兼容旧逻辑，可以继续查 agent-index/routes.json
+5. 命中明确 route 后，读取目标 Markdown
+6. 如果结果不够，再读 wiki/facets/index.md 或 wiki/<domain>/index.md
+7. 如果还不够，再调用现有 RAG
+8. 如果涉及代码实现，再走 Git/code BFS
 ```
 
 这样 `wiki-o` 负责生成稳定导航层，现有 RAG/Git 检索负责补充上下文。
@@ -288,6 +345,7 @@ python -m unittest discover -s tests -v
 - route 生成
 - CLI build
 - agent indexes 输出
+- 多维 facets 输出
 - `.env` 配置读取
 - OpenAI-compatible client 请求格式
 - fake LLM profiler
@@ -299,6 +357,7 @@ python -m unittest discover -s tests -v
 - 主要支持 Markdown。
 - 默认不重写原始正文。
 - taxonomy/group 还没有完整 YAML 自定义能力。
+- project_scope 当前主要依赖 LLM 或默认 common，后续适合接入 repo/project 配置。
 - embedding/Ollama 还只是配置预留，没有进入主流程。
 - duplicate/conflict 检测还没有实现。
 - LLM 模式已接 adapter，但需要你补 API key 后再验证真实效果。

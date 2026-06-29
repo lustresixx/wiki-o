@@ -1,4 +1,4 @@
-﻿import json
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -129,6 +129,36 @@ class FacetedRouteTests(unittest.TestCase):
         self.assertEqual(route.route_terms, ["user is not defined"])
         self.assertEqual(route.evidence, ["模板变量不再注入顶层作用域"])
 
+
+
+    def test_heuristic_domain_prefers_path_and_title_over_incidental_error_examples(self):
+        from wiki_o.models import SourceDocument
+        from wiki_o.profiler import HeuristicProfiler
+
+        api_doc = SourceDocument(
+            path="/repo/api/response-format.md",
+            rel_path="api/response-format.md",
+            title="API 返回格式",
+            raw_text='错误格式示例：{"code":403,"message":"Permission denied"}',
+        )
+        frontend_doc = SourceDocument(
+            path="/repo/frontend/add-page.md",
+            rel_path="frontend/add-page.md",
+            title="新增页面流程",
+            raw_text="如果忘记配置 scope，可能出现 Permission denied。",
+        )
+        runtime_doc = SourceDocument(
+            path="/repo/runtime/context-object.md",
+            rel_path="runtime/context-object.md",
+            title="运行时上下文说明",
+            raw_text="示例：{{ context.user.name }}",
+        )
+
+        profiler = HeuristicProfiler()
+
+        self.assertEqual(profiler.profile(api_doc).domain, "api")
+        self.assertEqual(profiler.profile(frontend_doc).domain, "frontend")
+        self.assertEqual(profiler.profile(runtime_doc).domain, "runtime")
 
 if __name__ == "__main__":
     unittest.main()

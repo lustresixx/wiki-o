@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from wiki_o.heuristics import detect_error_patterns, extract_keywords, suggest_page_type
 from wiki_o.models import PageProfile, SourceDocument
@@ -154,7 +154,34 @@ Content preview:
 
 
 def _domain_for(doc: SourceDocument, page_type: str) -> str:
+    path = doc.rel_path.lower().replace("\\", "/")
+    title = doc.title.lower()
     text = f"{doc.rel_path}\n{doc.title}\n{doc.raw_text[:1000]}".lower()
+
+    # Path is the strongest structural signal, then title. Incidental examples such
+    # as 403 in an API page should not move the page into the permission domain.
+    if path.startswith("api/"):
+        return "api"
+    if path.startswith("frontend/"):
+        return "frontend"
+    if path.startswith("runtime/"):
+        return "runtime"
+    if path.startswith("template/"):
+        return "template"
+    if path.startswith("auth/"):
+        return "permission"
+
+    if any(term in title for term in ["api", "接口", "返回格式", "response"]):
+        return "api"
+    if any(term in title for term in ["前端", "页面", "组件", "路由"]):
+        return "frontend"
+    if any(term in title for term in ["运行时", "上下文", "context"]):
+        return "runtime"
+    if any(term in title for term in ["模板", "template", "handlebars"]):
+        return "template"
+    if any(term in title for term in ["权限", "permission", "token", "登录", "认证"]):
+        return "permission"
+
     if any(term in text for term in ["template", "模板", "handlebars", "{{"]):
         return "template"
     if any(term in text for term in ["permission", "权限", "403", "scope", "role"]):
@@ -168,7 +195,6 @@ def _domain_for(doc: SourceDocument, page_type: str) -> str:
     if page_type == "api_contract":
         return "api"
     return "general"
-
 
 def _language_or_dsl_for(doc: SourceDocument, domain: str) -> str:
     text = f"{doc.rel_path}\n{doc.title}\n{doc.raw_text[:1000]}".lower()
