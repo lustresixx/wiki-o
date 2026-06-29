@@ -1,4 +1,4 @@
-﻿# wiki-o
+# wiki-o
 
 `wiki-o` 是一个面向开发知识库的 **Agent 导航 Wiki 生成器**。
 
@@ -152,7 +152,7 @@ PYTHONPATH=src python -m wiki_o.cli build --source /path/to/old-wiki --output /p
 
 ## 使用模型增强画像
 
-默认模式是 heuristic，不需要模型和 API key。
+默认模式是 auto：如果 `.env` 里有完整模型配置，就调用模型生成页面画像；如果没有模型配置，就回退到本地规则，不阻塞构建。
 
 如果你要使用 OpenAI-compatible 中转服务或 DeepSeek-compatible endpoint，复制 `.env.example`：
 
@@ -170,15 +170,16 @@ WIKIO_LLM_MODEL=deepseek-chat
 WIKIO_LLM_JSON_MODE=true
 ```
 
-然后运行 hybrid 模式：
+然后运行 auto 模式：
 
 ```powershell
 $env:PYTHONPATH="src"
-python -m wiki_o.cli build --source E:\Code\your-old-wiki --output E:\Code\wiki-output --env-file .env --profile-mode hybrid
+python -m wiki_o.cli build --source E:\Code\your-old-wiki --output E:\Code\wiki-output --env-file .env --profile-mode auto
 ```
 
 说明：
 
+- `auto`：有完整模型配置时调用模型，没有配置时回退规则。
 - `heuristic`：只用规则，不调用模型。
 - `llm`：使用模型生成页面画像。
 - `hybrid`：规则先提取信号，再用模型补充分类型、关键词、摘要等。

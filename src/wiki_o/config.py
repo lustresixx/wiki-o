@@ -26,7 +26,7 @@ class EmbeddingSettings:
 
 @dataclass(frozen=True)
 class Settings:
-    profile_mode: str = "heuristic"
+    profile_mode: str = "auto"
     cache_dir: str = ".wiki-o-cache"
     llm: LLMSettings = LLMSettings()
     embedding: EmbeddingSettings = EmbeddingSettings()
@@ -53,7 +53,7 @@ def load_settings(env_path: Path | str | None = None) -> Settings:
         model=values.get("WIKIO_EMBEDDING_MODEL", "nomic-embed-text"),
     )
     return Settings(
-        profile_mode=values.get("WIKIO_DEFAULT_PROFILE_MODE", "heuristic"),
+        profile_mode=values.get("WIKIO_DEFAULT_PROFILE_MODE", "auto"),
         cache_dir=values.get("WIKIO_CACHE_DIR", ".wiki-o-cache"),
         llm=llm,
         embedding=embedding,

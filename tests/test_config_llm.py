@@ -36,6 +36,24 @@ class ConfigAndLLMTests(unittest.TestCase):
         self.assertTrue(settings.llm.json_mode)
         self.assertEqual(settings.profile_mode, "hybrid")
 
+    def test_load_settings_defaults_to_auto_profile_mode(self):
+        from wiki_o.config import load_settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text(
+                "\n".join([
+                    "WIKIO_LLM_BASE_URL=https://relay.example.com/v1",
+                    "WIKIO_LLM_API_KEY=test-key",
+                    "WIKIO_LLM_MODEL=deepseek-chat",
+                ]),
+                encoding="utf-8",
+            )
+
+            settings = load_settings(env_path=env_path)
+
+        self.assertEqual(settings.profile_mode, "auto")
+
     def test_fake_llm_profiler_uses_structured_response(self):
         from wiki_o.llm.fake import FakeLLMClient
         from wiki_o.models import SourceDocument

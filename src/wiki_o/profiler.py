@@ -7,8 +7,8 @@ from wiki_o.models import PageProfile, SourceDocument
 class HeuristicProfiler:
     def profile(self, doc: SourceDocument) -> PageProfile:
         page_type = suggest_page_type(doc)
-        errors = detect_error_patterns(doc)
-        keywords = extract_keywords(doc)
+        errors = detect_error_patterns(doc) if page_type == "error" else []
+        keywords = extract_keywords(doc, include_errors=page_type == "error")
         confidence = "medium" if page_type != "unknown" else "low"
         return PageProfile(
             source_path=doc.rel_path,
@@ -52,6 +52,7 @@ def _task_patterns(doc: SourceDocument, page_type: str) -> list[str]:
     title = doc.title.strip()
     return [title] if title else []
 
+
 ALLOWED_TYPES = {"error", "syntax", "convention", "workflow", "example", "api_contract", "concept", "unknown"}
 ALLOWED_CONFIDENCE = {"high", "medium", "low"}
 
@@ -81,9 +82,9 @@ class LLMProfiler:
             title=doc.title,
             summary=str(data.get("summary") or heuristic.summary),
             when_to_read=_list(data.get("when_to_read")) or heuristic.when_to_read,
-            keywords=_dedupe(_list(data.get("keywords")) + heuristic.keywords),
-            error_patterns=_dedupe(_list(data.get("error_patterns")) + heuristic.error_patterns),
-            task_patterns=_dedupe(_list(data.get("task_patterns")) + heuristic.task_patterns),
+            keywords=_list(data.get("keywords")) or heuristic.keywords,
+            error_patterns=_list(data.get("error_patterns")),
+            task_patterns=_list(data.get("task_patterns")),
             applies_to=_list(data.get("applies_to")) or heuristic.applies_to,
             related_paths=heuristic.related_paths,
             confidence=confidence,
@@ -122,12 +123,3 @@ def _list(value) -> list[str]:
     if isinstance(value, list):
         return [str(item).strip() for item in value if str(item).strip()]
     return [str(value).strip()] if str(value).strip() else []
-
-
-def _dedupe(items: list[str]) -> list[str]:
-    out: list[str] = []
-    for item in items:
-        if item and item not in out:
-            out.append(item)
-    return out
-

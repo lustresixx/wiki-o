@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
+sys.path.insert(0, str(SRC))
 
 
 class CLIOptionsTests(unittest.TestCase):
@@ -46,6 +47,22 @@ class CLIOptionsTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((output / "agent-index" / "routes.json").exists())
+
+    def test_parser_accepts_auto_profile_mode(self):
+        from wiki_o.cli import build_parser
+
+        parser = build_parser()
+        args = parser.parse_args([
+            "build",
+            "--source",
+            "source",
+            "--output",
+            "output",
+            "--profile-mode",
+            "auto",
+        ])
+
+        self.assertEqual(args.profile_mode, "auto")
 
 
 if __name__ == "__main__":

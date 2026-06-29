@@ -21,12 +21,18 @@ from wiki_o.reports import render_quality_report
 from wiki_o.router import build_routes
 
 
-def build_navigation_wiki(source: Path | str, output: Path | str, settings: Settings | None = None, profile_mode: str | None = None) -> None:
+def build_navigation_wiki(
+    source: Path | str,
+    output: Path | str,
+    settings: Settings | None = None,
+    profile_mode: str | None = None,
+    llm_client=None,
+) -> None:
     source_path = Path(source).resolve()
     output_path = Path(output).resolve()
     settings = settings or Settings()
     effective_profile_mode = profile_mode or settings.profile_mode
-    profiler = _make_profiler(settings, effective_profile_mode)
+    profiler = _make_profiler(settings, effective_profile_mode, llm_client=llm_client)
 
     docs = [parse_markdown_file(path, source_path) for path in sorted(source_path.rglob("*.md")) if path.is_file()]
     profiles = [profiler.profile(doc) for doc in docs]
@@ -56,11 +62,13 @@ def build_navigation_wiki(source: Path | str, output: Path | str, settings: Sett
         (domain_dir / "index.md").write_text(render_domain_index(domain, domain_routes), encoding="utf-8")
 
 
-def _make_profiler(settings: Settings, profile_mode: str):
-    if profile_mode not in {"heuristic", "llm", "hybrid"}:
-        profile_mode = "heuristic"
+def _make_profiler(settings: Settings, profile_mode: str, llm_client=None):
+    if profile_mode not in {"auto", "heuristic", "llm", "hybrid"}:
+        profile_mode = "auto"
     if profile_mode == "heuristic":
         return HeuristicProfiler()
+    if llm_client is not None:
+        return LLMProfiler(llm_client)
     if not (settings.llm.base_url and settings.llm.api_key and settings.llm.model):
         return HeuristicProfiler()
     client = OpenAICompatibleClient(

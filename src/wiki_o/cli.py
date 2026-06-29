@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--source", required=True, type=Path, help="Source Markdown wiki directory")
     build.add_argument("--output", required=True, type=Path, help="Output directory")
     build.add_argument("--env-file", type=Path, default=None, help="Optional .env file with model/settings")
-    build.add_argument("--profile-mode", choices=["heuristic", "llm", "hybrid"], default=None, help="Profiling mode")
+    build.add_argument("--profile-mode", choices=["auto", "heuristic", "llm", "hybrid"], default=None, help="Profiling mode")
 
     subparsers.add_parser("version", help="Print version")
     return parser
